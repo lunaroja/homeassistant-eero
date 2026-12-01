@@ -151,6 +151,11 @@ def _migrate_resources(
         resources[network_id] = _default_network_resources()
 
     device_registry = dr.async_get(hass)
+    client_models = {
+        CONF_WIRED_CLIENTS: MODEL_CLIENT_WIRED,
+        CONF_WIRELESS_CLIENTS: MODEL_CLIENT_WIRELESS,
+    }
+    legacy_models: dict[str, set[str]] = {}
     for conf in [
         CONF_BACKUP_NETWORKS,
         CONF_EEROS,
@@ -180,6 +185,14 @@ def _migrate_resources(
                         network_name,
                     )
                     resources[network_id][conf].append(resource_id)
+                    if device_entry.model == "Client" and conf in client_models:
+                        legacy_models.setdefault(device_entry.id, set()).add(client_models[conf])
+
+    # Setup prunes by model. Update the original records before it runs, but
+    # leave the type alone if the saved selections disagree.
+    for device_id, models in legacy_models.items():
+        if len(models) == 1:
+            device_registry.async_update_device(device_id, model=next(iter(models)))
     return resources
 
 
